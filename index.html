@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Taglia la bufala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0710">
+<meta name="robots" content="noindex">
+<style>
+@font-face { font-family: "Jersey 10"; font-display: swap; src: url(fonts/jersey-10-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Press Start 2P"; font-display: swap; src: url(fonts/press-start-2p-latin-400-normal.woff2) format("woff2"); }
+
+/* Palette LV8. I toni scuri derivano da nero e prugna. */
+:root {
+  color-scheme: dark;
+  --rosso: #e60000; --grigio: #54575a; --viola: #9c2aa0; --prugna: #5e2750; --azzurro: #00b0ca;
+  --petrolio: #007c92; --lime: #a8b400; --giallo: #fecb00; --arancio: #eb9700;
+  --notte: #0b0710; --pannello: #17101c; --ink: #fff; --spento: #c3bcc9;
+  --display: "Press Start 2P", ui-monospace, monospace;
+  --testo: "Jersey 10", "Arial Narrow", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--notte); color: var(--ink); font: 21px/1.12 var(--testo); letter-spacing: .02em; -webkit-text-size-adjust: 100%; }
+button { font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid var(--giallo); outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1, h2, p, ol { margin: 0; padding: 0; font-weight: 400; }
+canvas { image-rendering: pixelated; display: block; }
+#bg, #fx { position: fixed; inset: 0; width: 100%; height: 100%; }
+#fx { z-index: 30; pointer-events: none; }
+#allarme { position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse at 50% 45%, rgba(230,0,0,.12) 20%, rgba(230,0,0,.75) 100%); }
+body[data-err="1"] #allarme { opacity: .6; animation: pulsa 2.4s ease-in-out infinite; }
+body[data-err="2"] #allarme { opacity: 1; }
+@keyframes pulsa { 50% { opacity: .95; } }
+
+#app { position: relative; z-index: 2; height: 100%; height: 100dvh; width: min(100%, 480px); max-height: 940px; margin: 0 auto; padding: 8px 10px 10px; }
+@media (min-height: 940px) { #app { top: calc((100dvh - 940px) / 2); } }
+.schermo { height: 100%; }
+.trema { animation: trema .45s steps(9); }
+.trema.forte { animation: trema 1.1s steps(18); }
+@keyframes trema { 0%,100% { transform: none; } 12% { transform: translate(-9px,5px); } 25% { transform: translate(8px,-6px); } 38% { transform: translate(-7px,-4px); } 50% { transform: translate(7px,6px); } 64% { transform: translate(-5px,3px); } 78% { transform: translate(4px,-3px); } 90% { transform: translate(-2px,2px); } }
+
+.btn { background: var(--rosso); border: 3px solid #000; box-shadow: 4px 4px 0 #000; padding: 10px 18px; min-height: 48px; font-size: 25px; text-transform: uppercase; letter-spacing: .06em; }
+.btn:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 #000; }
+.btn.alt { background: var(--prugna); }
+.btn.ok { background: var(--petrolio); }
+.pan { background: var(--pannello); border: 3px solid var(--grigio); box-shadow: 4px 4px 0 #000; }
+
+/* ---------- Titolo ed esito ---------- */
+.centro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.4vh, 22px); text-align: center; }
+.centro > .sopra { font-size: 20px; color: var(--spento); }
+.centro h1 { font: clamp(27px, 9vw, 40px)/1.2 var(--display); letter-spacing: 0; text-shadow: 4px 4px 0 var(--rosso), 7px 7px 0 #000; }
+.centro .txt { font-size: 24px; max-width: 19em; text-wrap: balance; text-shadow: 2px 2px 0 #000; }
+#virus { width: min(78vw, 300px, 42vh); aspect-ratio: 1; }
+.centro .btn { min-width: 220px; }
+#s-perso h1 { font-size: clamp(30px, 11vw, 46px); }
+#s-perso .pan { padding: 12px 14px; text-align: left; font-size: 22px; max-height: 45%; overflow: auto; }
+#s-perso .pan b, #esito b { font-weight: 400; color: var(--giallo); }
+
+/* ---------- Tutorial ---------- */
+#s-guida { display: grid; grid-template-rows: auto minmax(0,1fr) auto auto; gap: clamp(6px, 1.4vh, 12px); }
+#s-guida h2 { font: clamp(17px, 5.4vw, 24px)/1.25 var(--display); letter-spacing: 0; text-shadow: 3px 3px 0 #000; padding-top: 4px; }
+#s-guida ol { list-style: none; display: grid; grid-auto-rows: minmax(0,1fr); gap: 6px; }
+#s-guida li { display: grid; grid-template-columns: clamp(56px, 19vw, 84px) 1fr; gap: 10px; align-items: center; padding: 3px 10px 3px 5px; overflow: hidden; }
+#s-guida li canvas { width: 100%; height: 100%; max-height: 66px; object-fit: contain; }
+#s-guida li p, .verifica p { font-size: clamp(18px, 2.95vh, 23px); line-height: 1.05; }
+#s-guida li b, .verifica b { font-weight: 400; color: var(--giallo); }
+.verifica { background: var(--giallo); color: #000; border: 3px solid #000; box-shadow: 4px 4px 0 #000; padding: 8px 12px; }
+.verifica h3 { margin: 0 0 4px; font: clamp(13px, 4vw, 17px)/1.25 var(--display); letter-spacing: 0; }
+
+/* ---------- Gioco ---------- */
+#s-gioco { display: grid; grid-template-rows: auto clamp(58px, 13.5vh, 118px) minmax(80px, 1fr) minmax(0, 2.35fr); }
+.hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 21px; text-shadow: 2px 2px 0 #000; }
+.hud .err { display: flex; align-items: center; gap: 6px; }
+.hud .err i { width: 14px; height: 14px; border: 2px solid #000; outline: 2px solid var(--grigio); background: #000; margin-left: 3px; }
+.hud .err i.on { background: var(--rosso); outline-color: #fff; }
+.hud { min-height: 40px; }
+.hud button { width: 44px; height: 40px; background: var(--prugna); border: 3px solid #000; font-size: 24px; line-height: 1; padding: 0; }
+#cupola { width: 100%; height: 100%; }
+.quesito { position: relative; display: flex; gap: 8px; align-items: stretch; width: 100%; text-align: left; padding: 8px 10px; margin: 0; background: #000; border: 4px solid var(--grigio); box-shadow: 4px 4px 0 #000; }
+.quesito .t, #lettore .t { flex: 1; overflow: hidden; height: 100%; }
+.quesito .t { padding-right: 14px; }
+.quesito img { width: 31%; object-fit: cover; object-position: top; border: 2px solid var(--azzurro); image-rendering: auto; }
+.lente { position: absolute; right: -4px; bottom: -4px; background: var(--petrolio); border: 3px solid #000; width: 28px; height: 28px; font-size: 26px; line-height: 20px; text-align: center; }
+.tagliato .t { -webkit-mask: linear-gradient(#000 65%, transparent); mask: linear-gradient(#000 65%, transparent); }
+
+.banco { position: relative; display: grid; grid-template-rows: minmax(70px, 1.35fr) auto minmax(66px, 1fr); }
+#zonafili { position: relative; }
+#fili { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#avviso { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: max-content; max-width: 94%; background: var(--giallo); color: #000; border: 3px solid #000; padding: 4px 10px; font-size: 20px; text-align: center; pointer-events: none; }
+.tasti-taglio button { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+.tasti-taglio button:focus-visible { opacity: 1; z-index: 3; }
+#opzioni { display: flex; gap: 8px; }
+#opzioni button { flex: 1; min-height: 50px; padding: 4px; background: var(--pannello); border: 3px solid var(--grigio); font: 20px/1 var(--display); letter-spacing: 0; }
+#opzioni button[aria-expanded="true"] { background: #fff; color: #000; border-color: #fff; }
+#opzioni button.giusta { background: var(--lime); border-color: var(--lime); color: #000; }
+#opzioni button.sbagliata { background: var(--rosso); border-color: var(--rosso); color: #fff; }
+#lettore { position: relative; width: 100%; text-align: left; margin: 0; padding: 8px 12px; border: 3px solid var(--grigio); background: var(--pannello); color: var(--spento); }
+#lettore.aperto { background: #fff; border-color: #fff; color: #000; animation: apri .16s steps(4); transform-origin: top; }
+#lettore .lente { color: #fff; right: -3px; bottom: -3px; }
+@keyframes apri { from { transform: scaleY(.1); } }
+
+#esito { position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; overflow: auto; padding: 12px 14px 14px; display: grid; gap: 9px; font-size: 22px; animation: sali .25s steps(5); z-index: 5; }
+#esito.si { border-color: var(--lime); } #esito.no { border-color: var(--rosso); }
+#esito h2 { font: clamp(16px, 5vw, 20px)/1.25 var(--display); letter-spacing: 0; }
+#esito .btn { justify-self: end; }
+@keyframes sali { from { transform: translateY(40%); opacity: 0; } }
+
+#vinto { position: absolute; inset: 14px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2vh, 18px); padding: 12px; text-align: center; background: #000; border: 4px solid var(--lime); box-shadow: 4px 4px 0 #000; animation: apri .3s steps(6); }
+#vinto .et { font-size: 27px; }
+#vinto .cod { font: clamp(42px, 15.5vw, 68px)/1.1 var(--display); letter-spacing: 0; color: var(--lime); text-shadow: 4px 4px 0 #3b4000; user-select: all; -webkit-user-select: all; }
+#vinto .no { font-size: 21px; color: var(--spento); max-width: 17em; }
+#vinto .az { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+#vinto .btn { font-size: 22px; }
+
+dialog { width: min(94vw, 560px); max-height: 92dvh; margin: auto; padding: 14px; color: var(--ink); background: var(--pannello); border: 4px solid var(--azzurro); box-shadow: 6px 6px 0 #000; font-size: 26px; overflow: auto; }
+dialog::backdrop { background: rgba(0,0,0,.8); }
+dialog img { width: 100%; display: block; margin-top: 12px; }
+dialog .btn { display: block; margin: 14px 0 0 auto; }
+
+/* Telefono in orizzontale: bomba e quesito a sinistra, fili a destra */
+@media (orientation: landscape) and (max-height: 520px) {
+  #app { width: min(100%, 940px); }
+  #s-gioco { grid-template: auto minmax(0, .8fr) minmax(0, 1.4fr) / 1fr 1.1fr; column-gap: 14px; }
+  .hud { grid-column: 1; } #cupola { grid-column: 1; } .quesito { grid-column: 1; }
+  .banco { grid-column: 2; grid-row: 1 / 4; }
+  #vinto { inset: 0; }
+  #s-guida ol { grid-template-columns: 1fr 1fr; }
+  #s-guida li p, .verifica p { font-size: 18px; }
+  .verifica h3 { font-size: 12px; }
+  #s-inizio { display: grid; grid-template-columns: auto 1fr; grid-auto-rows: min-content; column-gap: 24px; align-content: center; justify-items: start; text-align: left; }
+  #virus { grid-row: 1 / 5; width: 70vh; align-self: center; }
+}
+@media (max-height: 520px) {
+  #s-guida { gap: 4px; } #s-guida h2 { font-size: 14px; } #s-guida ol { gap: 4px; }
+  #s-guida li { grid-template-columns: 40px 1fr; gap: 7px; padding: 1px 6px 1px 3px; }
+  #s-guida li p, .verifica p { font-size: 16px; line-height: 1; }
+  .verifica { padding: 5px 8px; } .verifica h3 { font-size: 11px; }
+  .btn, #vinto .btn { min-height: 42px; padding: 5px 12px; font-size: 20px; }
+  #vinto { gap: 5px; padding: 5px; } #vinto .no { font-size: 18px; }
+  #esito { font-size: 19px; gap: 5px; padding: 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body data-err="0">
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="allarme"></div>
+<main id="app">
+
+  <section id="s-inizio" class="schermo centro">
+    <canvas id="virus" aria-hidden="true"></canvas>
+    <p class="sopra" id="t-sopra"></p>
+    <h1 id="t-titolo"></h1>
+    <p class="txt" id="t-sotto"></p>
+    <button class="btn" id="b-inizia">Entrate</button>
+  </section>
+
+  <section id="s-guida" class="schermo" hidden>
+    <h2>Come si disinnesca</h2>
+    <ol>
+      <li class="pan"><canvas data-ic="luci"></canvas><p id="g-luci"></p></li>
+      <li class="pan"><canvas data-ic="leggi"></canvas><p>Toccate il quesito per ingrandirlo e le lettere <b>A, B, C, D</b> per leggere le risposte.</p></li>
+      <li class="pan"><canvas data-ic="filo"></canvas><p>Seguite il filo della risposta giusta e <b>toccatelo: si taglia subito</b>, non si torna indietro.</p></li>
+      <li class="pan"><canvas data-ic="boom"></canvas><p id="g-err"></p></li>
+    </ol>
+    <div class="verifica"><h3>Prima verificate, poi tagliate!</h3><p>Non tirate a indovinare: cercate la notizia online e controllate fonti e data. Potete cambiare scheda, la bomba vi aspetta.</p></div>
+    <button class="btn" id="b-gioca">Alla bomba!</button>
+  </section>
+
+  <section id="s-gioco" class="schermo" hidden>
+    <div class="hud">
+      <span id="h-num"></span>
+      <span class="err" id="h-err"></span>
+      <button id="b-aiuto" aria-label="Come si gioca">?</button>
+    </div>
+    <canvas id="cupola" role="img"></canvas>
+    <button class="quesito" id="quesito"><span class="t"></span><img alt="" hidden><span class="lente" aria-hidden="true">+</span></button>
+    <div class="banco">
+      <div id="zonafili"><canvas id="fili"></canvas><div class="tasti-taglio" id="tasti"></div><p id="avviso" role="status" hidden></p></div>
+      <div id="opzioni"></div>
+      <button id="lettore"><span class="t"></span><span class="lente" aria-hidden="true">+</span></button>
+      <div id="esito" class="pan" role="status" hidden></div>
+      <div id="vinto" hidden>
+        <p class="et" id="v-et"></p><p class="cod" id="v-cod"></p><p class="no" id="v-no"></p>
+        <div class="az"><button class="btn ok" id="b-copia">Copia codice</button><button class="btn alt" id="b-ancora">Rigioca</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-perso" class="schermo centro" hidden>
+    <h1>Boom!</h1>
+    <p class="txt">La bomba è esplosa e le fake news sono in circolazione.</p>
+    <div class="pan" id="p-perche"></div>
+    <p class="txt">Stavolta verificate prima di tagliare.</p>
+    <button class="btn" id="b-riprova">Ricomincia da capo</button>
+  </section>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<dialog id="zoom"><div id="z-testo"></div><img id="z-img" alt="" hidden><button class="btn ok" id="z-chiudi">Chiudi</button></dialog>
+
+<script src="content.js"></script>
+<script>
+{
+const G = window.BOMBA, $ = id => document.getElementById(id), CHIAVE = "tagliabufala-v1";
+const LETT = "ABCD", CALMO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const C = { rosso:"#e60000", grigio:"#54575a", viola:"#9c2aa0", prugna:"#5e2750", azzurro:"#00b0ca", petrolio:"#007c92", lime:"#a8b400", giallo:"#fecb00", arancio:"#eb9700" };
+const COLFILI = [C.viola, C.azzurro, C.giallo, C.arancio];
+const mescola = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const indici = n => [...Array(n).keys()];
+
+/* ================= Stato, salvato nel browser ================= */
+let S = null;       // partita in corso
+let visti = [];     // domande già viste: alla partita dopo escono per ultime
+const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify({ S, visti, n: G.domande.length })); } catch (e) {} };
+function carica() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHIAVE));
+    if (d && d.n === G.domande.length) { visti = d.visti || []; S = d.S; }
+  } catch (e) {}
+}
+function nuova() {
+  const tutte = indici(G.domande.length);
+  S = { ordine: [...mescola(tutte.filter(i => !visti.includes(i))), ...mescola(tutte.filter(i => visti.includes(i)))], i: 0, ok: 0, err: 0, fase: "chiedi" };
+  visti = [];
+  prepara(); salva(); mostraGioco();
+}
+function prepara() {
+  const q = domanda(), n = q.opzioni.length;
+  S.opz = q.fisse ? indici(n) : mescola(indici(n));   // risposta mostrata su A, B, C, D
+  do S.capi = mescola(indici(n)); while (n > 2 && S.capi.every((c, k) => c === k));                        // da quale presa parte il filo di A, B, C, D
+  S.col = mescola(COLFILI).slice(0, n);
+  S.fase = "chiedi"; S.scelta = null; S.taglio = null; S.aperta = null;
+  const id = S.ordine[S.i % S.ordine.length];
+  if (!visti.includes(id)) visti.push(id);
+}
+const domanda = () => G.domande[S.ordine[S.i % S.ordine.length]];
+
+/* ================= Schermate ================= */
+function schermo(id) {
+  for (const s of document.querySelectorAll(".schermo")) s.hidden = s.id !== id;
+  if (id !== "s-gioco" && id !== "s-perso") document.body.dataset.err = 0;
+  misura();
+}
+let daGioco = false;
+function guida(dalGioco) { daGioco = dalGioco; $("b-gioca").textContent = dalGioco ? "Torna alla bomba" : "Alla bomba!"; schermo("s-guida"); disegnaIcone(); }
+
+function adatta(el, max, min) {   // il testo più grande che entra nel riquadro
+  const t = el.querySelector(".t");
+  let s = max;
+  for (; s >= min; s--) { t.style.fontSize = s + "px"; if (t.scrollHeight <= t.clientHeight + 1) break; }
+  el.classList.toggle("tagliato", s < min);
+}
+function mostraGioco() {
+  schermo("s-gioco");
+  document.body.dataset.err = S.fase === "vinto" ? 0 : S.err;
+  const vinta = S.fase === "vinto", q = domanda(), n = q.opzioni.length;
+  $("h-num").textContent = vinta ? "Missione compiuta" : "Domanda " + (S.i + 1);
+  const e = $("h-err"); e.hidden = $("b-aiuto").hidden = vinta; e.textContent = S.err >= G.erroriPermessi ? "Ultima possibilità" : "Errori";
+  for (let i = 0; i < G.erroriPermessi; i++) { const b = document.createElement("i"); b.className = i < S.err ? "on" : ""; e.append(b); }
+  $("cupola").setAttribute("aria-label", `Bomba: ${G.luci - S.ok} luci accese su ${G.luci}`);
+  const Q = $("quesito"), im = Q.querySelector("img");
+  Q.querySelector(".t").textContent = vinta ? "Bomba disinnescata! Le fake news restano chiuse qui dentro. Il Dottor Fact Finder approva." : q.q;
+  im.hidden = vinta || !q.img; if (!im.hidden) { im.src = q.img.src; im.alt = q.img.alt; }
+  Q.disabled = vinta; Q.querySelector(".lente").hidden = vinta;
+  $("vinto").hidden = !vinta;
+  for (const id of ["zonafili", "opzioni", "lettore"]) $(id).style.visibility = vinta ? "hidden" : "";
+  $("esito").hidden = true; $("avviso").hidden = true;
+  const O = $("opzioni"), T = $("tasti"); O.replaceChildren(); T.replaceChildren();
+  if (!vinta) for (let k = 0; k < n; k++) {
+    const b = document.createElement("button"); b.textContent = LETT[k];
+    b.setAttribute("aria-label", `Risposta ${LETT[k]}: ${q.opzioni[S.opz[k]]}`);
+    b.onclick = () => apri(k); O.append(b);
+    const t = document.createElement("button"); t.className = "btn"; t.textContent = "Taglia il filo " + LETT[k];
+    t.onfocus = () => { mira = k; }; t.onblur = () => { mira = -1; };
+    t.onclick = () => taglia(k, 40); T.append(t);
+  }
+  apri(S.aperta, true); misura(); segna();
+  if (S.fase === "esito") mostraEsito();
+}
+function apri(k, muto) {
+  S.aperta = k;
+  const L = $("lettore"), t = L.querySelector(".t"), si = k !== null;
+  L.classList.remove("aperto"); if (si) { void L.offsetWidth; L.classList.add("aperto"); }
+  t.textContent = si ? domanda().opzioni[S.opz[k]] : "Toccate una lettera per leggere la risposta. Poi seguite il suo filo e toccatelo per tagliarlo.";
+  L.disabled = !si; L.querySelector(".lente").hidden = !si;
+  [...$("opzioni").children].forEach((b, i) => b.setAttribute("aria-expanded", i === k));
+  adatta(L, si ? 27 : 22, 17);
+  L.querySelector(".lente").hidden = !L.classList.contains("tagliato");
+  if (!muto) salva();
+}
+function segna() {   // colora le lettere dopo il taglio
+  if (S.scelta === null) return;
+  const giusta = S.opz.indexOf(domanda().giusta), b = $("opzioni").children;
+  if (!b.length) return;
+  b[giusta].classList.add("giusta"); if (S.scelta !== giusta) b[S.scelta].classList.add("sbagliata");
+}
+function ingrandisci(testo, img) {
+  $("z-testo").textContent = testo;
+  const i = $("z-img"); i.hidden = !img; if (img) { i.src = img.src; i.alt = img.alt; }
+  $("zoom").showModal();
+}
+function perche(el) {   // risposta giusta + spiegazione
+  const q = domanda(), p = document.createElement("p"), b = document.createElement("b"), p2 = document.createElement("p");
+  b.textContent = q.opzioni[q.giusta]; p.append("Risposta giusta: ", b); p2.textContent = q.spiega || "";
+  el.append(p, p2);
+}
+function mostraEsito() {
+  const E = $("esito"), si = domanda().giusta === S.opz[S.scelta], h = document.createElement("h2"), b = document.createElement("button");
+  E.replaceChildren(); E.className = "pan " + (si ? "si" : "no");
+  h.textContent = si ? "Filo giusto!" : "Filo sbagliato!"; E.append(h); perche(E);
+  if (!si) { const p = document.createElement("p"); p.textContent = "Al prossimo errore la bomba esplode."; if (S.err >= G.erroriPermessi) E.append(p); }
+  b.className = "btn " + (si ? "ok" : ""); b.textContent = S.ok >= G.luci ? "Apri il pannello" : "Continua"; b.onclick = avanti; E.append(b);
+  E.hidden = false; E.scrollTop = 0; b.focus({ preventScroll: true });
+}
+function avanti() {
+  if (S.ok >= G.luci) S.fase = "vinto"; else { S.i++; prepara(); }
+  salva(); mostraGioco();
+}
+function perso() {
+  $("p-perche").replaceChildren(); perche($("p-perche"));
+  document.body.dataset.err = 2; schermo("s-perso");
+}
+
+/* ================= Taglio ================= */
+let mira = -1, tAvviso = 0;
+function avviso(t) { const a = $("avviso"); a.textContent = t; a.hidden = false; clearTimeout(tAvviso); tAvviso = setTimeout(() => a.hidden = true, 2200); }
+function taglia(k, punto) {
+  if (S.fase !== "chiedi") return;
+  const si = domanda().giusta === S.opz[k], r = $("fili").getBoundingClientRect(), p = fili[k].pt[punto];
+  const x = r.left + p[0] * PX, y = r.top + p[1] * PX;
+  S.scelta = k; S.taglio = punto; tTaglio = performance.now(); mira = -1; $("avviso").hidden = true;
+  if (si) { S.ok++; S.fase = "esito"; scoppio(x, y, 16, [C.giallo, "#ffffff", C.lime], 2.2); }
+  else {
+    S.err++;
+    const fine = S.err > G.erroriPermessi; S.fase = fine ? "perso" : "esito";
+    document.body.dataset.err = fine ? 2 : 1;
+    if (fine) { scoppio(innerWidth / 2, innerHeight * .4, 420, [C.rosso, C.arancio, C.giallo, "#ffffff", C.grigio], 11, true); }
+    else scoppio(x, y, 90, [C.rosso, C.arancio, C.giallo, C.grigio], 5, true);
+    trema(fine); try { navigator.vibrate && navigator.vibrate(fine ? [200, 60, 400] : 180); } catch (e) {}
+  }
+  salva(); segna();
+  const partita = S, e = $("h-err").querySelectorAll("i"); for (let i = 0; i < Math.min(S.err, e.length); i++) e[i].className = "on";
+  setTimeout(() => { if (S !== partita || $("s-gioco").hidden) return; S.fase === "perso" ? perso() : mostraEsito(); }, S.fase === "perso" ? 1500 : 900);
+}
+function trema(forte) { const a = $("app"); a.className = ""; void a.offsetWidth; a.className = forte ? "trema forte" : "trema"; }
+
+function filoSotto(ev) {   // filo più vicino al dito; -1 nessuno, -2 incrocio
+  const r = $("fili").getBoundingClientRect(), x = (ev.clientX - r.left) / PX, y = (ev.clientY - r.top) / PX;
+  const d = fili.map((f, k) => { let m = 1e9, i = 0; f.pt.forEach((p, j) => { const q = Math.hypot(p[0] - x, p[1] - y); if (q < m) { m = q; i = j; } }); return { k, m: m * PX, i }; }).sort((a, b) => a.m - b.m);
+  if (!d.length || d[0].m > 26) return { k: -1 };
+  if (d[1] && d[1].m - d[0].m < 7) return { k: -2 };
+  return d[0];
+}
+{
+  const c = $("fili"); let giu = null;
+  c.onpointerdown = e => { if (S.fase !== "chiedi") return; giu = filoSotto(e); mira = giu.k; try { c.setPointerCapture(e.pointerId); } catch (x) {} };
+  c.onpointermove = e => { if (S.fase !== "chiedi") return; if (e.pointerType === "mouse" || giu) mira = filoSotto(e).k; };
+  c.onpointerleave = () => { if (!giu) mira = -1; };
+  c.onpointercancel = () => { giu = null; mira = -1; };
+  c.onpointerup = e => {
+    if (!giu || S.fase !== "chiedi") return;
+    const su = filoSotto(e), era = giu; giu = null; mira = -1;
+    if (su.k >= 0 && su.k === era.k) taglia(su.k, Math.max(8, Math.min(N - 8, su.i)));
+    else if (su.k === -2) avviso("Qui i fili si incrociano: toccate più su o più giù");
+  };
+}
+
+/* ================= Pixel art ================= */
+const PX = 3, N = 90;   // pixel dello schermo per ogni "pixel" disegnato; punti per filo
+let fili = [], tTaglio = -1e9;
+const tela = (c, px = PX) => { const w = Math.max(1, Math.ceil(c.clientWidth / px)), h = Math.max(1, Math.ceil(c.clientHeight / px)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext("2d"); };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const misto = (a, b, k) => { a = rgb(a); b = rgb(b); return "#" + a.map((v, i) => (v + (b[i] - v) * k | 0).toString(16).padStart(2, "0")).join(""); };
+const rett = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+function disco(g, cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r * .8 - y * y)); if (w >= 0) g.fillRect(Math.round(cx) - w, Math.round(cy) + y, w * 2 + 1, 1); } }
+function spuntone(g, x, y, a, l, w, chiaro, scuro) {   // cono a gradoni con base larga
+  const dx = Math.cos(a), dy = Math.sin(a);
+  for (let i = -2; i <= l; i++) {
+    const r = i < 1 ? w * .85 : w * (.62 - .3 * i / l), cx = x + dx * i, cy = y + dy * i, col = i % 3 === 0 ? scuro : chiaro;
+    for (let j = -r; j <= r; j += .7) rett(g, cx - dy * j, cy + dx * j, 1, 1, j > r * .35 ? scuro : col);
+  }
+}
+const rumore = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+function codice(g, cx, cy, r0, r1, raggi, t, tinta, dentro, vel, passo) {   // 0 e 1 disposti a raggiera
+  for (let i = 0; i < raggi; i++) {
+    const a = i / raggi * Math.PI * 2, vena = rumore(i / 3 | 0, 7) > .72;
+    if (vena) continue;
+    let r = r0 + ((t * vel + rumore(i, 1) * 3) % 1) * passo;
+    for (let n = 0; r < r1; n++) {
+      const z = Math.max(1, Math.round(1 + (r / r1) * passo * .28)), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      const v = rumore(i, n - Math.floor(t * vel + rumore(i, 1) * 3));
+      if (dentro(x, y) && v > .2) {
+        g.fillStyle = tinta(v, r / r1); const X = Math.round(x), Y = Math.round(y);
+        if (v > .6 && z > 1) { g.fillRect(X, Y, z + 1, 1); g.fillRect(X, Y + z + 1, z + 1, 1); g.fillRect(X, Y, 1, z + 2); g.fillRect(X + z, Y, 1, z + 2); } else g.fillRect(X, Y, 1, z + 1);
+      }
+      r += passo * (.75 + r / r1 * .5);
+    }
+  }
+}
+function luce(g, x, y, r, accesa, t) {
+  disco(g, x, y, r + 1, "#000000");
+  if (accesa) { g.globalAlpha = .28 + .14 * Math.sin(t * 3 + x); disco(g, x, y, r + 4, C.rosso); g.globalAlpha = 1; disco(g, x, y, r + 1, "#000000"); disco(g, x, y, r, C.rosso); rett(g, x - r * .5, y - r * .5, Math.max(1, r >> 1), Math.max(1, r >> 1), "#ffffff"); }
+  else { disco(g, x, y, r, "#2c2a30"); rett(g, x - r * .5, y - r * .5, 1, 1, C.grigio); }
+}
+const OL1 = "#6c7400", OL2 = "#343900", OL3 = "#1c1f00";
+
+function disegnaSfondo(t) {
+  const c = $("bg"), g = tela(c, 4), w = c.width, h = c.height, cx = w / 2, cy = h * .4, k = [0, .55, .85][document.body.dataset.err] || 0;
+  g.fillStyle = misto("#0b0710", "#3a0000", k); g.fillRect(0, 0, w, h);
+  const R = Math.hypot(w / 2, h * .6), tinte = [0, 1, 2, 3].map(i => misto(misto("#0b0710", C.lime, .13 + i * .11), C.rosso, k * .85));
+  codice(g, cx, cy, 8, R, 64, t, (v, d) => tinte[Math.min(3, (v * 2 + d * 2) | 0)], () => true, .12, 7.5);
+  // cavi sul fondo
+  for (let i = 0; i < 9; i++) {
+    const x0 = w * (i + .5) / 9, col = misto(i % 2 ? C.petrolio : C.azzurro, C.rosso, k), sc = misto(C.petrolio, "#0b0710", .55);
+    for (let y = 0; y < h * .24; y++) {
+      const u = y / (h * .24), x = cx + (x0 - cx) * (.35 + u * u * 1.1) + Math.sin(u * 4 + i * 2) * 3;
+      rett(g, x - 1, h * .76 + y, 3, 1, misto(sc, C.rosso, k * .5)); if ((y + i * 7 - t * 14) % 16 > -4) rett(g, x, h * .76 + y, 1, 1, col);
+    }
+  }
+  // spuntoni visti da dentro
+  const o1 = misto("#454b00", C.rosso, k * .5), o2 = misto("#23260a", "#500000", k);
+  [[0, .16, .25], [w, .3, Math.PI - .2], [0, .62, -.15], [w, .7, Math.PI + .25]].forEach(([x, y, a]) => spuntone(g, x, h * y, a, Math.min(16, w * .13), 9, o1, o2));
+}
+function virusIntero(t) {
+  const c = $("virus"), g = tela(c), w = c.width, m = w / 2, r = Math.round(w * .31), D = Math.PI / 180;
+  g.clearRect(0, 0, w, w);
+  [20, 75, 140, 200, 255, 320].forEach((a, i) => spuntone(g, m + Math.cos(a * D) * r * .94, m + Math.sin(a * D) * r * .94, a * D, w * .15, w * .085, OL1, OL2));
+  [50, 108, 170, 230, 290, 350].forEach(a => spuntone(g, m + Math.cos(a * D) * r * .94, m + Math.sin(a * D) * r * .94, a * D, w * .07, w * .055, C.prugna, "#2c1226"));
+  disco(g, m, m, r + 1, "#000000"); disco(g, m, m, r, "#17120a");
+  codice(g, m, m, r * .36, r - 1, 44, t, v => v > .55 ? C.lime : v > .35 ? "#8a9300" : "#5d6400", (x, y) => Math.hypot(x - m + 1, y - m + 1) < r - 3, .25, 6);
+  [[95, C.viola], [275, C.azzurro], [185, C.rosso], [5, C.giallo]].forEach(([a, col]) => { const x = m + Math.cos(a * D) * r * .84, y = m + Math.sin(a * D) * r * .84; disco(g, x, y, 5, OL2); rett(g, x - 2, y - 1, 5, 3, col); });
+  disco(g, m, m, Math.round(r * .33), OL2); disco(g, m, m, Math.round(r * .28), "#8a9300");
+  luce(g, m, m, Math.round(r * .15), Math.sin(t * 3) > -.4, t);
+}
+function disegnaCupola(t) {
+  const c = $("cupola"), g = tela(c), w = c.width, h = c.height, cx = w / 2, cy = h + 1, lr = h > 26 ? 4 : 3;
+  const rx = Math.min(w * .4, h * 2.6), ry = h - lr * 2 - 6, su = a => [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+  g.clearRect(0, 0, w, h);
+  const n = G.luci, A = i => -Math.PI * (.9 - .8 * (n > 1 ? i / (n - 1) : .5));
+  for (let i = 0; i < n - 1; i++) { const a = (A(i) + A(i + 1)) / 2, [x, y] = su(a); spuntone(g, x, y, Math.atan2((y - cy) / ry, (x - cx) / rx), 8, 6, OL1, OL2); }
+  for (let y = 0; y < h; y++) { const v = (cy - y) / ry; if (v > 1) continue; const m = Math.round(rx * Math.sqrt(1 - v * v)); rett(g, cx - m - 1, y, m * 2 + 3, 1, "#000"); rett(g, cx - m, y, m * 2 + 1, 1, "#17120a"); }
+  codice(g, cx, cy, 6, rx, 100, t, v => v > .55 ? C.lime : v > .35 ? "#8a9300" : "#5d6400", (x, y) => y < h && Math.hypot((x - cx) / (rx - 3), (y - cy) / (ry - 3)) < .96, .2, 6);
+  for (let i = 0; i < n; i++) { const [x, y] = su(A(i)); luce(g, Math.round(x), Math.round(Math.min(y, h - lr - 2)), lr, i >= (S ? S.ok : 0), t); }
+}
+function calcolaFili() {
+  const c = $("fili"), b = [...$("opzioni").children]; fili = [];
+  if (!S || !b.length || !c.clientHeight) return;
+  tela(c); const x0 = c.getBoundingClientRect().left, H = c.height, n = b.length;
+  const basso = b.map(e => { const r = e.getBoundingClientRect(); return (r.left + r.width / 2 - x0) / PX; });
+  for (let k = 0; k < n; k++) {
+    const xa = basso[S.capi[k]], xb = basso[k], pt = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, v = 1 - u; pt.push([xa * (v * v * v + 3 * v * v * u) + xb * (3 * v * u * u + u * u * u), H * (3 * v * v * u * .62 + 3 * v * u * u * .38 + u * u * u)]); }
+    fili.push({ pt, col: S.col[k] });
+  }
+}
+function disegnaFili(t, ora) {
+  const c = $("fili"), g = c.getContext("2d"), H = c.height; g.clearRect(0, 0, c.width, H);
+  fili.forEach((f, k) => {
+    const taglio = S.scelta === k, d = taglio ? Math.min(1, (ora - tTaglio) / 260) : 0, buco = Math.round(d * 9), vivo = mira === k || (S.aperta === k && S.fase === "chiedi");
+    const pti = f.pt.map(([x, y], i) => {   // i due monconi si ritirano e penzolano
+      if (!taglio) return [x, y];
+      const s = i < S.taglio ? i / S.taglio : (N - i) / (N - S.taglio); return [x + Math.sin(ora / 300) * s * s * d * (i < S.taglio ? 3 : -2), y];
+    }).filter((p, i) => !taglio || Math.abs(i - S.taglio) >= buco);
+    const strato = (r, col) => { g.fillStyle = col; for (const [x, y] of pti) g.fillRect(Math.round(x) - r, Math.round(y) - r, r * 2 + 1, r * 2 + 1); };
+    if (mira === k) strato(3, "#ffffff"); strato(2, "#000000"); strato(1, f.col);
+    g.fillStyle = vivo ? "#ffffff" : misto(f.col, "#ffffff", .35);
+    pti.forEach(([x, y], i) => { if (!vivo || CALMO || (i + (t * 22 | 0)) % 9 < 5) g.fillRect(Math.round(x) - 1, Math.round(y), 1, 1); });
+    if (taglio && buco) for (const i of [S.taglio - buco, S.taglio + buco]) if (f.pt[i]) rett(g, f.pt[i][0] - 1, f.pt[i][1] - 1, 3, 3, C.arancio);
+    const xa = f.pt[0][0], xb = f.pt[N][0]; rett(g, xa - 4, 0, 9, 5, "#000"); rett(g, xa - 3, 0, 7, 4, C.grigio); rett(g, xb - 4, H - 5, 9, 5, "#000"); rett(g, xb - 3, H - 4, 7, 4, C.grigio);
+  });
+}
+/* Esplosioni */
+let part = [], anelli = [];
+function scoppio(x, y, n, col, forza, anello) {
+  if (CALMO) return;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = forza * (.2 + Math.random()); part.push({ x: x / 4, y: y / 4, vx: Math.cos(a) * v / 2, vy: Math.sin(a) * v / 2, z: 1 + Math.random() * (forza > 8 ? 7 : 3) | 0, c: col[Math.random() * col.length | 0], v: 1, d: .018 + Math.random() * .03 }); }
+  if (anello) anelli.push({ x: x / 4, y: y / 4, r: 2, v: forza * .7, a: 1 });
+}
+let fxPulito = true;
+function disegnaFx() {
+  if (!part.length && !anelli.length) { if (!fxPulito) { const c = $("fx"); c.getContext("2d").clearRect(0, 0, c.width, c.height); fxPulito = true; } return; }
+  fxPulito = false; const c = $("fx"), g = tela(c, 4); g.clearRect(0, 0, c.width, c.height);
+  for (const a of anelli) { for (let i = 0; i < 90; i++) { const q = i / 90 * 6.283; rett(g, a.x + Math.cos(q) * a.r, a.y + Math.sin(q) * a.r, 2, 2, a.a > .5 ? C.giallo : C.rosso); } a.r += a.v; a.a -= .06; }
+  for (const p of part) { p.x += p.vx; p.y += p.vy; p.vx *= .95; p.vy = p.vy * .95 + .05; p.v -= p.d; const z = Math.ceil(p.z * p.v); if (z > 0) rett(g, p.x, p.y, z, z, p.v < .3 ? C.grigio : p.c); }
+  part = part.filter(p => p.v > 0); anelli = anelli.filter(a => a.a > 0);
+}
+/* Icone del tutorial */
+function disegnaIcone() {
+  for (const c of document.querySelectorAll("[data-ic]")) {
+    c.width = 28; c.height = 22; const g = c.getContext("2d");
+    const filo = (x0, x1, col, da, a) => { for (let y = da; y < a; y++) { const u = y / 21, x = x0 + (x1 - x0) * u * u * (3 - 2 * u); rett(g, x - 1, y, 4, 1, "#000"); rett(g, x, y, 2, 1, col); } };
+    switch (c.dataset.ic) {
+      case "luci": luce(g, 5, 11, 3, false, 0); luce(g, 14, 11, 3, true, 0); luce(g, 23, 11, 3, true, 0); break;
+      case "leggi": rett(g, 2, 1, 6, 6, "#fff"); rett(g, 11, 1, 6, 6, C.grigio); rett(g, 20, 1, 6, 6, C.grigio); rett(g, 2, 7, 24, 13, "#fff"); [10, 13, 16].forEach((y, i) => rett(g, 5, y, [18, 15, 10][i], 1, "#000")); break;
+      case "filo": filo(5, 20, C.azzurro, 0, 22); filo(20, 5, C.viola, 0, 7); filo(20, 5, C.viola, 15, 22); rett(g, 17, 7, 3, 2, C.arancio); rett(g, 7, 13, 3, 2, C.arancio); break;
+      case "boom": for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, l = i % 2 ? 10 : 6; for (let r = 0; r < l; r++) rett(g, 13 + Math.cos(a) * r, 10 + Math.sin(a) * r, 3, 3, r > 6 ? C.rosso : C.arancio); } disco(g, 14, 11, 4, C.giallo); disco(g, 14, 11, 2, "#ffffff");
+    }
+  }
+}
+
+/* ================= Ciclo e avvio ================= */
+let ultimo = 0, giro = 0;
+function ciclo(ora) {
+  requestAnimationFrame(ciclo);
+  if (ora - ultimo < 32) return; ultimo = ora; giro++;
+  const t = CALMO ? 1 : ora / 1000;
+  if (giro % 3 === 1) disegnaSfondo(t);
+  if (!$("s-inizio").hidden && giro % 2) virusIntero(t);
+  if (!$("s-gioco").hidden) { if (giro % 2) disegnaCupola(t); if (S && S.fase !== "vinto") disegnaFili(t, ora); }
+  disegnaFx();
+}
+function misura() {
+  if ($("s-gioco").hidden || !S) return;
+  adatta($("quesito"), 30, 18); calcolaFili();
+}
+let tRid = 0;
+addEventListener("resize", () => { clearTimeout(tRid); tRid = setTimeout(() => { if (!$("s-gioco").hidden && S) { misura(); if (S.fase !== "vinto") adatta($("lettore"), S.aperta === null ? 22 : 27, 17); } }, 80); });
+
+$("t-sopra").textContent = G.sopratitolo; $("t-titolo").textContent = document.title = G.titolo; $("t-sotto").textContent = G.sottotitolo;
+$("v-et").textContent = G.codiceEtichetta; $("v-cod").textContent = G.codice; $("v-no").textContent = G.codiceNota;
+{
+  const f = (el, ...p) => p.forEach((s, i) => { if (i % 2) { const b = document.createElement("b"); b.textContent = s; el.append(b); } else el.append(s); });
+  f($("g-luci"), "La bomba ha ", G.luci + " luci rosse", ". Ogni risposta giusta ne spegne una: spegnetele tutte e avrete il codice.");
+  f($("g-err"), "Potete sbagliare ", G.erroriPermessi === 1 ? "una volta sola" : G.erroriPermessi + " volte", ". Al prossimo errore la bomba esplode e si ricomincia da capo.");
+}
+$("b-inizia").onclick = () => guida(false);
+$("b-gioca").onclick = () => daGioco ? mostraGioco() : nuova();
+$("b-aiuto").onclick = () => { if (S.fase === "chiedi" || S.fase === "esito") guida(true); };
+$("b-riprova").onclick = nuova; $("b-ancora").onclick = nuova;
+$("b-copia").onclick = async () => { let t = "Copiato!"; try { await navigator.clipboard.writeText(G.codice); } catch (e) { t = "Copiatelo a mano"; } $("b-copia").textContent = t; setTimeout(() => $("b-copia").textContent = "Copia codice", 1800); };
+$("quesito").onclick = () => ingrandisci(domanda().q, domanda().img);
+$("lettore").onclick = () => { if (S.aperta !== null) ingrandisci(LETT[S.aperta] + ". " + domanda().opzioni[S.opz[S.aperta]]); };
+$("z-chiudi").onclick = () => $("zoom").close();
+$("zoom").onclick = e => { if (e.target === $("zoom")) $("zoom").close(); };
+
+carica();
+if (S && S.fase === "perso") perso(); else if (S) mostraGioco(); else schermo("s-inizio");
+document.fonts && document.fonts.ready.then(() => { if (S && !$("s-gioco").hidden) mostraGioco(); });
+requestAnimationFrame(ciclo);
+}
+</script>
+</body>
+</html>
